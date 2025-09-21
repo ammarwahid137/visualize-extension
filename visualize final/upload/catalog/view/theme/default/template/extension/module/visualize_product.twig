@@ -1,0 +1,213 @@
+{% if areas %}
+<style>
+.required { color: red; margin-left: 2px; }
+.visualize-box { border: 1px solid rgba(255,255,255,0.3); }
+</style>
+
+<div class="visualize-section">
+  <h3>Available Options</h3>
+
+  <div class="form-group">
+    <label>Visualize Select<span class="required">*</span></label>
+    <select id="visualize_area" class="form-control">
+      <option value="" disabled selected>--- Please Select ---</option>
+      {% for area in areas %}
+        <option value="{{ area.area_id }}"
+                data-x="{{ area.center_x|default(0) }}"
+                data-y="{{ area.center_y|default(0) }}"
+                data-rotation="{{ area.rotation|default(0) }}"
+                data-color="{{ area.color|default('#000000') }}"
+                data-width="{{ area.width|default(500) }}"
+                data-height="{{ area.height|default(500) }}"
+                data-price="{{ area.price_adjust|default(0) }}"
+                data-image="{{ area.image_path|default('') }}">
+            {{ area.name }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label>Visualize Font<span class="required">*</span></label>
+    <select id="visualize_font" class="form-control">
+      <option value="" disabled selected>--- Please Select ---</option>
+      {% for font in fonts %}
+        <option value="{{ font.font_id }}" data-file="{{ font.file_path }}">{{ font.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label>Visualize Text<span class="required">*</span></label>
+    <input type="text" id="visualize_text" class="form-control" value="{{ default_text }}">
+  </div>
+
+  <button type="button" id="preview_button" class="btn btn-primary btn-lg btn-block">Preview Design</button>
+
+  <input type="hidden" id="visualize_area_selected" name="visualize_area_selected">
+  <input type="hidden" id="visualize_font_selected" name="visualize_font_selected">
+  <input type="hidden" id="visualize_text_input" name="visualize_text_input">
+  <input type="hidden" id="visualize_price" name="visualize_price" value="{{ product.price }}">
+  <input type="hidden" id="visualize_total_price" name="visualize_total_price" value="{{ product.price }}">
+</div>
+
+<!-- Modal -->
+<div id="visualizeModal" class="modal fade" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Preview Your Design</h5>
+        <button type="button" class="close" data-dismiss="modal">&times;</button>
+      </div>
+      <div class="modal-body text-center">
+        <canvas id="visualize_modal_canvas"></canvas>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success" id="download_image">Download</button>
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const modalCanvas = document.getElementById('visualize_modal_canvas');
+const ctx = modalCanvas.getContext('2d');
+const areaSelect = document.getElementById('visualize_area');
+const fontSelect = document.getElementById('visualize_font');
+const textInput = document.getElementById('visualize_text');
+const totalPriceInput = document.getElementById('visualize_total_price');
+
+function wrapPriceSpan() {
+    const h2s = document.querySelectorAll('h2');
+    for (let h2 of h2s) {
+        if (h2.textContent.match(/\d/)) {
+            let span = h2.querySelector('#display_product_price');
+            if (!span) {
+                span = document.createElement('span');
+                span.id = 'display_product_price';
+                span.dataset.original = h2.textContent.replace(/[^0-9\.]/g,'');
+                span.textContent = h2.textContent;
+                h2.textContent = '';
+                h2.appendChild(span);
+            }
+            return span;
+        }
+    }
+    return null;
+}
+
+// Draw text inside rotatable box
+function drawTextBox(ctx, text, fontPath, color, boxX, boxY, boxW, boxH, align, rotation) {
+    const padding = 4; // small padding
+    const fontName = "CustomFontPreview";
+
+    function renderText(fallbackFont) {
+        ctx.save();
+        ctx.translate(boxX + boxW/2, boxY + boxH/2);
+        ctx.rotate(rotation * Math.PI / 180);
+
+        // Draw textbox border
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-boxW/2, -boxH/2, boxW, boxH);
+
+        // Auto-resize font to fit box
+        let fontSize = boxH - 2 * padding;
+        do {
+            ctx.font = `${fontSize}px ${fallbackFont || fontName}`;
+            var textWidth = ctx.measureText(text).width;
+            if (textWidth <= boxW - 2 * padding) break;
+            fontSize--;
+        } while (fontSize > 5);
+
+        let xOffset = align === 'left' ? -boxW/2 + padding : align === 'right' ? boxW/2 - padding : 0;
+        ctx.textAlign = align === 'left' ? 'left' : align === 'right' ? 'right' : 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = color;
+        ctx.fillText(text, xOffset, 0);
+
+        ctx.restore();
+    }
+
+    if (fontPath) {
+        const fontFace = new FontFace(fontName, `url(${fontPath})`);
+        fontFace.load().then(f => {
+            document.fonts.add(f);
+            renderText();
+        }).catch(() => renderText("Arial"));
+    } else {
+        renderText("Arial");
+    }
+}
+
+// Update preview canvas
+function updatePreview() {
+    const area = areaSelect.selectedOptions[0];
+    const font = fontSelect.selectedOptions[0];
+    const text = textInput.value.trim();
+    if (!area || !font || !text) return;
+
+    const posX = parseInt(area.dataset.x || 0);
+    const posY = parseInt(area.dataset.y || 0);
+    const rotation = parseFloat(area.dataset.rotation);
+    const color = area.dataset.color || "#000000";
+    const align = area.dataset.align || "center";
+    const priceAdjust = parseFloat(area.dataset.price || 0);
+    const newTotal = parseFloat("{{ product.price }}") + priceAdjust;
+
+    document.getElementById('visualize_area_selected').value = area.value;
+    document.getElementById('visualize_font_selected').value = font.value;
+    document.getElementById('visualize_text_input').value = text;
+    totalPriceInput.value = newTotal.toFixed(2);
+
+    const displayPriceEl = wrapPriceSpan();
+    if (displayPriceEl) displayPriceEl.textContent = "$" + newTotal.toFixed(2);
+
+    const areaImgPath = area.dataset.image || '';
+    if (!areaImgPath) return alert('No image uploaded for this area.');
+
+    const areaImg = new Image();
+    areaImg.crossOrigin = "anonymous";
+    areaImg.onload = function() {
+        modalCanvas.width = areaImg.width;
+        modalCanvas.height = areaImg.height;
+        ctx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+
+        // Draw the area-specific image at its natural size
+        ctx.drawImage(areaImg, 0, 0);
+
+        // Use the area’s defined width/height for textbox
+        const boxW = parseInt(area.dataset.width || 150);
+        const boxH = parseInt(area.dataset.height || 40);
+
+        drawTextBox(ctx, text, font.dataset.file, color, posX, posY, boxW, boxH, align, rotation);
+    };
+    areaImg.onerror = function() {
+        alert("Failed to load image for this area: " + areaImgPath);
+    };
+    areaImg.src = areaImgPath;
+}
+
+
+document.getElementById('preview_button').addEventListener('click', () => {
+    if (!areaSelect.value || !fontSelect.value || !textInput.value) {
+        alert('Please select area, font, and enter text.');
+        return;
+    }
+    $('#visualizeModal').modal('show');
+    updatePreview();
+});
+
+areaSelect.addEventListener('change', updatePreview);
+fontSelect.addEventListener('change', updatePreview);
+textInput.addEventListener('input', updatePreview);
+
+document.getElementById('download_image').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.download = 'visualize.png';
+    link.href = modalCanvas.toDataURL();
+    link.click();
+});
+</script>
+{% endif %}

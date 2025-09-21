@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<modification>
+  <name>Visualize Customer Text Input</name>
+  <code>visualize</code>
+  <version>1.0</version>
+  <author>Muhammad Ammar Wahid</author>
+  <link>https://yourwebsite.com</link>
+
+  <!-- Admin files (reference only) -->
+  <file path="admin/controller/extension/module/visualize.php"/>
+  <file path="admin/model/extension/module/visualize.php"/>
+  <file path="admin/language/en-gb/extension/module/visualize.php"/>
+  <file path="admin/view/template/extension/module/visualize.twig"/>
+  <file path="admin/view/template/catalog/visualize_product.twig"/>
+
+  <!-- Catalog files (reference only) -->
+  <file path="catalog/controller/extension/module/visualize.php"/>
+  <file path="catalog/model/extension/module/visualize.php"/>
+  <file path="catalog/view/theme/default/template/extension/module/visualize_product.twig"/>
+
+  <!-- Modify product_form.twig -->
+  <file path="admin/view/template/catalog/product_form.twig">
+    
+    <!-- Inject hidden inputs, Visualize tab and pane, and JS in one block -->
+    <operation>
+      <search><![CDATA[<form action="{{ action }}" method="post" enctype="multipart/form-data" id="form-product" class="form-horizontal">]]></search>
+      <add position="after"><![CDATA[
+        <input type="hidden" name="product_id" value="{{ product_id|default('0') }}">
+        <input type="hidden" name="user_token" value="{{ user_token|default('') }}">
+      ]]></add>
+    </operation>
+
+    <!-- Add Visualize tab header -->
+    <operation>
+      <search><![CDATA[<li><a href="#tab-design" data-toggle="tab">{{ tab_design }}</a></li>]]></search>
+      <add position="after"><![CDATA[
+        <li><a href="#tab-visualize" data-toggle="tab">Visualize</a></li>
+      ]]></add>
+    </operation>
+
+    <!-- Add Visualize tab pane -->
+    <operation>
+      <search><![CDATA[<div class="tab-pane" id="tab-recurring">]]></search>
+      <add position="before"><![CDATA[
+        <div class="tab-pane" id="tab-visualize">
+          <div id="visualize-content"></div>
+        </div>
+      ]]></add>
+    </operation>
+
+    <!-- Inject Visualize JS at bottom of form -->
+    <operation>
+      <search><![CDATA[</form>]]></search>
+      <add position="before"><![CDATA[
+<script type="text/javascript">
+$(document).ready(function() {
+    $('a[href="#tab-visualize"]').on('shown.bs.tab', function () {
+        var product_id = $('#form-product input[name="product_id"]').val();
+        var token = $('#form-product input[name="user_token"]').val();
+
+        if (product_id && product_id != 0) {
+            $('#visualize-content').load(
+                'index.php?route=extension/module/visualize/ajaxProductTab&user_token=' + token + '&product_id=' + product_id
+            );
+        } else {
+            $('#visualize-content').html('<div class="alert alert-warning">Please save the product first before adding visualize settings.</div>');
+        }
+    });
+});
+</script>
+      ]]></add>
+    </operation>
+
+  </file>
+
+  <file path="admin/controller/catalog/product.php">
+    <operation>
+      <search><![CDATA[$data['text_form'] = !isset($this->request->get['product_id']) ? $this->language->get('text_add') : $this->language->get('text_edit');]]></search>
+      <add position="after"><![CDATA[
+        if (isset($this->request->get['product_id'])) {
+          $data['product_id'] = (int)$this->request->get['product_id'];
+        } else {
+          $data['product_id'] = 0; // new product
+        }
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Inject controller call into product.php -->
+  <file path="catalog/controller/product/product.php">
+    <operation>
+      <search><![CDATA[$this->response->setOutput($this->load->view('product/product', $data));]]></search>
+      <add position="before"><![CDATA[
+        if (isset($this->request->get['product_id'])) {
+            $data['visualize'] = $this->load->controller('extension/module/visualize', $this->request->get['product_id']);
+        } else {
+            $data['visualize'] = '';
+        }
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Inject visualize HTML into product.twig -->
+  <file path="catalog/view/theme/default/template/product/product.twig">
+    <operation>
+      <search><![CDATA[<label class="control-label" for="input-quantity">{{ entry_qty }}</label>]]></search>
+      <add position="before"><![CDATA[
+        {{ visualize }}
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Hook into cart add() -->
+  <file path="catalog/controller/checkout/cart.php">
+    <operation>
+      <search><![CDATA[$this->cart->add]]></search>
+      <add position="before"><![CDATA[
+        if (!empty($this->request->post['visualize_text_input'])) {
+            if (!isset($option) || !is_array($option)) $option = [];
+
+            $price_adjust = isset($this->request->post['visualize_total_price']) 
+                ? (float)$this->request->post['visualize_total_price'] - (float)$product_info['price'] 
+                : 0;
+
+            $this->load->model('extension/module/visualize');
+
+            $area_name = '';
+            if (!empty($this->request->post['visualize_area_selected'])) {
+                $query = $this->db->query("SELECT name FROM " . DB_PREFIX . "visualize_areas WHERE area_id='" . (int)$this->request->post['visualize_area_selected'] . "'");
+                $area_name = $query->num_rows ? $query->row['name'] : '';
+            }
+
+            $font_name = '';
+            if (!empty($this->request->post['visualize_font_selected'])) {
+                $query = $this->db->query("SELECT name FROM " . DB_PREFIX . "visualize_fonts WHERE font_id='" . (int)$this->request->post['visualize_font_selected'] . "'");
+                $font_name = $query->num_rows ? $query->row['name'] : '';
+            }
+
+            $option['visualize'] = [
+                'text'  => $this->request->post['visualize_text_input'] ?? '',
+                'area'  => $area_name,
+                'font'  => $font_name,
+                'price' => $price_adjust
+            ];
+        }
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Add currency property to Cart -->
+  <file path="system/library/cart/cart.php">
+    <operation>
+      <search><![CDATA[private $weight;]]></search>
+      <add position="after"><![CDATA[
+        private $currency; // Visualize extension
+      ]]></add>
+    </operation>
+    <operation>
+      <search><![CDATA[$this->weight = $registry->get('weight');]]></search>
+      <add position="after"><![CDATA[
+        $this->currency = $registry->get('currency'); // Visualize extension
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Merge visualize into cart options -->
+  <file path="system/library/cart/cart.php">
+    <operation>
+      <search><![CDATA[$product_data[] = array(]]></search>
+      <add position="before"><![CDATA[
+        // --- Visualize Price Adjustment Extension ---
+        $options = json_decode($cart['option'], true);
+        if (!empty($options['visualize'])) {
+            $v = $options['visualize'];
+            if (!empty($v['price'])) {
+                $price += (float)$v['price'];
+                $option_data[] = array(
+                    'product_option_id'       => 0,
+                    'product_option_value_id' => 0,
+                    'option_id'               => 'visualize',
+                    'option_value_id'         => 0,
+                    'name'                    => 'Visualize Selection',
+                    'value'                   => ' (+' . $this->currency->format($v['price'], $this->config->get('config_currency')) . ')' . ' | Text: ' . $v['text'] . ' | Select: ' . $v['area'] . ' | Font: ' . $v['font'] ."\n",
+                    'type'                    => 'custom',
+                    'quantity'                => '',
+                    'subtract'                => '',
+                    'price'                   => $v['price'],
+                    'price_prefix'            => '+',
+                    'points'                  => '',
+                    'points_prefix'           => '',
+                    'weight'                  => '',
+                    'weight_prefix'           => ''
+                );
+            }
+        }
+      ]]></add>
+    </operation>
+  </file>
+
+  <!-- Save visualize option in order -->
+  <file path="catalog/model/checkout/order.php">
+    <operation>
+      <search><![CDATA[foreach ($order_product['option'] as $option) {]]></search>
+      <add position="before"><![CDATA[
+        if (isset($order_product['option']['visualize'])) {
+            $v = $order_product['option']['visualize'];
+            $this->db->query("INSERT INTO " . DB_PREFIX . "order_option SET
+                order_id = '" . (int)$order_id . "',
+                order_product_id = '" . (int)$order_product_id . "',
+                product_option_id = '0',
+                product_option_value_id = '0',
+                option_id = 'visualize',
+                name = 'Visualize Selection',
+                value = '" . $this->db->escape('Text: ' . $v['text'] . ' | Area: ' . $v['area'] . ' | Font: ' . $v['font']) . "',
+                type = 'text'");
+        }
+      ]]></add>
+    </operation>
+  </file>
+
+</modification>

@@ -1,0 +1,509 @@
+<form id="form-visualize">
+  <input type="hidden" name="product_id" value="{{ product_id }}">
+  <input type="hidden" name="user_token" value="{{ user_token }}">
+
+  <div class="visualize-tab-content">
+    <h3><i class="fa fa-magic"></i> Visualize Settings</h3>
+    <hr>
+
+    <!-- Areas -->
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <strong>Areas</strong>
+        <button type="button" class="btn btn-success btn-xs pull-right" onclick="addArea()">
+          <i class="fa fa-plus"></i> Add Area
+        </button>
+      </div>
+      <div class="panel-body" id="visualize-areas">
+        {% for i, area in areas %}
+        <div class="well area-block" data-index="{{ i }}">
+          <div class="row">
+            <div class="col-sm-3 form-group">
+              <label>Name</label>
+              <input type="text" name="areas[{{ i }}][name]" value="{{ area.name }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Width</label>
+              <input type="number" name="areas[{{ i }}][width]" value="{{ area.width }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Height</label>
+              <input type="number" name="areas[{{ i }}][height]" value="{{ area.height }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>X</label>
+              <input type="number" name="areas[{{ i }}][center_x]" value="{{ area.center_x }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Y</label>
+              <input type="number" name="areas[{{ i }}][center_y]" value="{{ area.center_y }}" class="form-control">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-sm-2 form-group">
+              <label>Rotation</label>
+              <input type="number" name="areas[{{ i }}][rotation]" value="{{ area.rotation }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Align</label>
+              <select name="areas[{{ i }}][align]" class="form-control">
+                <option value="left" {% if area.align == 'left' %}selected{% endif %}>Left</option>
+                <option value="center" {% if area.align == 'center' %}selected{% endif %}>Center</option>
+                <option value="right" {% if area.align == 'right' %}selected{% endif %}>Right</option>
+              </select>
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Color</label>
+              <input type="color" name="areas[{{ i }}][color]" value="{{ area.color }}" class="form-control">
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>Price</label>
+              <input type="number" step="0.01" name="areas[{{ i }}][price_adjust]" value="{{ area.price_adjust }}" class="form-control">
+            </div>
+
+            <!-- Image Upload -->
+            <div class="col-sm-3 form-group">
+              <label>Preview Image</label>
+              <input type="file" name="areas[{{ i }}][image]" class="form-control area-image-upload" data-index="{{ i }}" accept="image/*">
+              {% if area.image_path %}
+                <p class="help-block uploaded-image" id="uploaded-image-{{ i }}">
+                  Current: <a href="{{ area.image_path }}" target="_blank">{{ area.image_path }}</a>
+                </p>
+                <input type="hidden" name="areas[{{ i }}][image_path]" value="{{ area.image_path }}">
+                <button type="button" class="btn btn-info btn-block btn-preview-image" data-target="{{ area.image_path }}">Preview</button>
+              {% else %}
+                <p class="help-block uploaded-image" id="uploaded-image-{{ i }}"></p>
+                <input type="hidden" name="areas[{{ i }}][image_path]" value="">
+                <button type="button" class="btn btn-info btn-block btn-preview-image" style="display:none;" id="preview-btn-{{ i }}">Preview</button>
+              {% endif %}
+            </div>
+
+            <div class="col-sm-1 form-group">
+              <label>&nbsp;</label>
+              <button type="button" class="btn btn-danger btn-block" onclick="removeArea(this)">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Fonts -->
+    <div class="panel panel-default">
+      <div class="panel-heading">
+        <strong>Fonts</strong>
+        <button type="button" class="btn btn-success btn-xs pull-right" onclick="addFont()">
+          <i class="fa fa-plus"></i> Add Font
+        </button>
+      </div>
+      <div class="panel-body" id="visualize-fonts">
+        {% for i, font in fonts %}
+        <div class="well font-block" data-index="{{ i }}">
+          <div class="row">
+            <div class="col-sm-4 form-group">
+              <label>Name</label>
+              <input type="text" name="fonts[{{ i }}][name]" value="{{ font.name }}" class="form-control">
+            </div>
+            <div class="col-sm-6 form-group">
+              <label>Upload Font</label>
+              <input type="file" name="fonts[{{ i }}][file]" class="form-control font-upload" data-index="{{ i }}" accept=".ttf,.otf,.woff,.woff2">
+              {% if font.file_path %}
+              <p class="help-block uploaded-file" id="uploaded-file-{{ i }}">
+                Current: <a href="{{ font.file_path }}" target="_blank">{{ font.file_path }}</a>
+              </p>
+              <input type="hidden" name="fonts[{{ i }}][file_path]" value="{{ font.file_path }}">
+              {% endif %}
+            </div>
+            <div class="col-sm-2 form-group">
+              <label>&nbsp;</label>
+              <button type="button" class="btn btn-danger btn-block" onclick="removeFont(this)">
+                <i class="fa fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Default Text -->
+    <div class="form-group" style="max-width:300px;">
+      <label>Default Text</label>
+      <input type="text" name="default_text" value="{{ default_text }}" class="form-control">
+    </div>
+
+    <button type="button" class="btn btn-primary" onclick="saveVisualize()">
+      <i class="fa fa-save"></i> Save Visualize Data
+    </button>
+  </div>
+</form>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="areaPreviewModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg" role="document" style="max-width: 90%;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Area Preview</h5>
+        <button type="button" class="close" data-dismiss="modal">&times;</button>
+      </div>
+      <div class="modal-body text-center">
+        <canvas id="area-preview-canvas" style="max-width:100%; border:1px solid #ccc;"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var areaCounter = {{ areas|length }};
+var fontCounter = {{ fonts|length }};
+
+// ----------------------
+// Add/Remove Areas
+// ----------------------
+function addArea() {
+    var currentIndex = "new_" + areaCounter;
+    $('#visualize-areas').append(`
+        <div class="well area-block" data-index="${currentIndex}">
+            <div class="row">
+                <div class="col-sm-3 form-group">
+                    <label>Name</label>
+                    <input type="text" name="areas[${currentIndex}][name]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Width</label>
+                    <input type="number" name="areas[${currentIndex}][width]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Height</label>
+                    <input type="number" name="areas[${currentIndex}][height]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>X</label>
+                    <input type="number" name="areas[${currentIndex}][center_x]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Y</label>
+                    <input type="number" name="areas[${currentIndex}][center_y]" class="form-control">
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-sm-2 form-group">
+                    <label>Rotation</label>
+                    <input type="number" name="areas[${currentIndex}][rotation]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Align</label>
+                    <select name="areas[${currentIndex}][align]" class="form-control">
+                        <option value="left">Left</option>
+                        <option value="center">Center</option>
+                        <option value="right">Right</option>
+                    </select>
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Color</label>
+                    <input type="color" name="areas[${currentIndex}][color]" class="form-control">
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>Price</label>
+                    <input type="number" step="0.01" name="areas[${currentIndex}][price_adjust]" class="form-control">
+                </div>
+                <div class="col-sm-3 form-group">
+                    <label>Preview Image</label>
+                    <input type="file" name="areas[${currentIndex}][image]" 
+                           class="form-control area-image-upload" 
+                           data-index="${currentIndex}" accept="image/*">
+                    <p class="help-block uploaded-image" id="uploaded-image-${currentIndex}"></p>
+                    <input type="hidden" name="areas[${currentIndex}][image_path]" value="">
+                    <button type="button" class="btn btn-info btn-preview-image" 
+                            style="display:none;" id="preview-btn-${currentIndex}">
+                        Preview
+                    </button>
+                </div>
+                <div class="col-sm-1 form-group">
+                    <label>&nbsp;</label>
+                    <button type="button" class="btn btn-danger btn-block" onclick="removeArea(this)">
+                        <i class="fa fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    `);
+    areaCounter++;
+}
+
+function removeArea(el){ $(el).closest('.area-block').remove(); }
+
+// ----------------------
+// Add/Remove Fonts
+// ----------------------
+function addFont() {
+    var currentIndex = "new_" + fontCounter;
+    $('#visualize-fonts').append(`
+        <div class="well font-block" data-index="${currentIndex}">
+            <div class="row">
+                <div class="col-sm-4 form-group">
+                    <label>Name</label>
+                    <input type="text" name="fonts[${currentIndex}][name]" class="form-control">
+                </div>
+                <div class="col-sm-6 form-group">
+                    <label>Upload Font</label>
+                    <input type="file" name="fonts[${currentIndex}][file]" 
+                           class="form-control font-upload" data-index="${currentIndex}" 
+                           accept=".ttf,.otf,.woff,.woff2">
+                    <p class="help-block uploaded-file" id="uploaded-file-${currentIndex}"></p>
+                </div>
+                <div class="col-sm-2 form-group">
+                    <label>&nbsp;</label>
+                    <button type="button" class="btn btn-danger btn-block" onclick="removeFont(this)">
+                        <i class="fa fa-trash"></i> Remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    `);
+    fontCounter++;
+}
+
+function removeFont(el){ $(el).closest('.font-block').remove(); }
+
+// ----------------------
+// Save Visualize (IMPORTANT)
+// ----------------------
+function saveVisualize() {
+    var token = $('input[name="user_token"]').val();
+    var product_id = $('input[name="product_id"]').val();
+
+    $.ajax({
+        url: 'index.php?route=extension/module/visualize/save_product_tab&user_token=' 
+              + encodeURIComponent(token) 
+              + '&product_id=' + encodeURIComponent(product_id),
+        type: 'POST',
+        data: $('#form-visualize').serialize(),
+        dataType: 'json',
+        success: function(json) {
+            if(json.success) {
+                alert('Saved successfully!');
+            } else {
+                alert('Error: ' + (json.error || 'Unknown'));
+            }
+        },
+        error: function(xhr) {
+            console.error("AJAX error:", xhr.responseText);
+            alert("AJAX failed. Check console for details.");
+        }
+    });
+}
+
+// ----------------------
+// Upload Fonts
+// ----------------------
+$(document).on('change', '.font-upload', function() {
+    var index = $(this).data('index');
+    var fileInput = this;
+    var token = $('input[name="user_token"]').val();
+
+    var formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    formData.append('user_token', token);
+
+    $.ajax({
+        url: 'index.php?route=extension/module/visualize/uploadFont&user_token=' + encodeURIComponent(token),
+        type: 'POST',
+        data: formData,
+        contentType: false,
+        processData: false,
+        dataType: 'json',
+        success: function(json) {
+            if(json.success) {
+                $('#uploaded-file-' + index).html(
+                    'Uploaded: <a href="' + json.file_path + '" target="_blank">' + json.file_name + '</a>'
+                );
+
+                if($('input[name="fonts['+index+'][file_path]"]').length === 0) {
+                    $('<input>').attr({
+                        type: 'hidden',
+                        name: 'fonts['+index+'][file_path]',
+                        value: json.file_path
+                    }).appendTo('.font-block[data-index="'+index+'"]');
+                } else {
+                    $('input[name="fonts['+index+'][file_path]"]').val(json.file_path);
+                }
+            } else {
+                alert(json.error);
+            }
+        },
+        error: function(xhr) {
+            console.error("AJAX Font Upload Error:", xhr.responseText);
+            alert("Font upload failed. Check console for details.");
+        }
+    });
+});
+
+// ----------------------
+// Upload Area Images
+// ----------------------
+$(document).on('change', '.area-image-upload', function() {
+    var index = $(this).data('index');
+    var fileInput = this;
+    var token = $('input[name="user_token"]').val();
+
+    var formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    formData.append('user_token', token);
+
+    $.ajax({
+        url: 'index.php?route=extension/module/visualize/uploadAreaImage&user_token=' + encodeURIComponent(token),
+        type: 'POST',
+        data: formData,
+        contentType: false,
+        processData: false,
+        dataType: 'json',
+        success: function(json) {
+            if(json.success) {
+                $('#uploaded-image-' + index).html(
+                    'Uploaded: <a href="' + json.file_path + '" target="_blank">' + json.file_name + '</a>'
+                );
+
+                if($('input[name="areas['+index+'][image_path]"]').length === 0) {
+                    $('<input>').attr({
+                        type: 'hidden',
+                        name: 'areas['+index+'][image_path]',
+                        value: json.file_path
+                    }).appendTo('.area-block[data-index="'+index+'"]');
+                } else {
+                    $('input[name="areas['+index+'][image_path]"]').val(json.file_path);
+                }
+
+                var previewBtn = $('#preview-btn-' + index);
+                previewBtn.show();
+                previewBtn.attr('data-target', json.file_path);
+            } else {
+                alert(json.error);
+            }
+        },
+        error: function(xhr) {
+            console.error("AJAX Area Image Upload Error:", xhr.responseText);
+            alert("Image upload failed. Check console for details.");
+        }
+    });
+});
+
+// ----------------------
+// Draw Text Inside a Rotatable Box with Padding and White Border
+// ----------------------
+function drawTextInBox(ctx, text, fontName, color, boxX, boxY, boxW, boxH, align, rotation) {
+    const padding = 4; // small padding for text
+    let fontSize = boxH - 2 * padding; // start at box height minus padding
+    ctx.textBaseline = 'middle';
+
+    // Auto-resize font to fit box width minus padding
+    do {
+        ctx.font = fontSize + "px " + fontName;
+        var textWidth = ctx.measureText(text).width;
+        if (textWidth <= boxW - 2 * padding) break;
+        fontSize--;
+    } while (fontSize > 5);
+
+    // Alignment
+    if (align === 'left') ctx.textAlign = 'left';
+    else if (align === 'right') ctx.textAlign = 'right';
+    else ctx.textAlign = 'center';
+
+    // Draw rotated textbox with text
+    ctx.save();
+    ctx.translate(boxX + boxW/2, boxY + boxH/2); // move origin to center of box
+    ctx.rotate(rotation * Math.PI / 180);
+
+    // Draw text
+    let textX = 0;
+    if (align === 'left') textX = -boxW/2 + padding;
+    else if (align === 'right') textX = boxW/2 - padding;
+    ctx.fillStyle = color;
+    ctx.fillText(text, textX, 0);
+
+    // Draw thin white border around box
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; // very small white line
+    ctx.lineWidth = 1; // thin line
+    ctx.strokeRect(-boxW/2, -boxH/2, boxW, boxH);
+
+    ctx.restore();
+}
+
+// ----------------------
+// Updated Preview Handler
+// ----------------------
+$(document).on('click', '.btn-preview-image', function() {
+    var index = $(this).closest('.area-block').data('index');
+    var imgPath = $('input[name="areas['+index+'][image_path]"]').val();
+    var defaultText = $('input[name="default_text"]').val() || "Sample Text";
+
+    if(!imgPath) {
+        alert("No image uploaded yet for this area.");
+        return;
+    }
+
+    // Fix relative path for admin
+    var basePath = '/nutan/';
+    if (!imgPath.startsWith('http')) {
+        imgPath = basePath + imgPath.replace(/^\/?/, '');
+    }
+
+    // Area properties
+    var x = parseInt($('input[name="areas['+index+'][center_x]"]').val() || 0);
+    var y = parseInt($('input[name="areas['+index+'][center_y]"]').val() || 0);
+    var w = parseInt($('input[name="areas['+index+'][width]"]').val() || 150);
+    var h = parseInt($('input[name="areas['+index+'][height]"]').val() || 40);
+    var color = $('input[name="areas['+index+'][color]"]').val() || "#000000";
+    var align = $('select[name="areas['+index+'][align]"]').val() || "center";
+    var rotation = parseFloat($('input[name="areas['+index+'][rotation]"]').val() || 0);
+
+    // Get first font for this product/area
+    var fontPath = $('input[name^="fonts"][name$="[file_path]"]').first().val();
+
+    var canvas = document.getElementById('area-preview-canvas');
+    var ctx = canvas.getContext('2d');
+    var img = new Image();
+
+    img.onload = function() {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw background image
+        ctx.drawImage(img, 0, 0);
+
+        // Load custom font if available
+        if(fontPath) {
+            var fontName = "CustomFontPreview";
+            var newStyle = new FontFace(fontName, `url(${fontPath})`);
+            newStyle.load().then(function(loaded) {
+                document.fonts.add(loaded);
+                drawTextInBox(ctx, defaultText, fontName, color, x, y, w, h, align, rotation);
+            }).catch(function() {
+                console.warn("Font load failed, fallback to Arial.");
+                drawTextInBox(ctx, defaultText, "Arial", color, x, y, w, h, align, rotation);
+            });
+        } else {
+            drawTextInBox(ctx, defaultText, "Arial", color, x, y, w, h, align, rotation);
+        }
+
+        $('#areaPreviewModal').modal('show');
+    };
+
+    img.onerror = function() {
+        alert("Failed to load image. Check path: " + imgPath);
+    };
+
+    img.src = imgPath;
+});
+
+// ----------------------
+// Helper
+// ----------------------
+function isLoginPage(html){ 
+    return html.includes('Invalid token session') || html.includes('Please enter your login details'); 
+}
+</script>
+
